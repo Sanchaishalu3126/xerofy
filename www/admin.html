@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XEROFY Admin</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body style="background:#f5f3ff;padding:24px;font-family:'Plus Jakarta Sans',Arial,sans-serif">
+  <main style="max-width:1000px;margin:auto">
+    <h1>XEROFY Admin</h1>
+    <form id="login" class="card elevated" style="max-width:420px">
+      <label class="form-label">Admin mobile</label><input class="form-input" id="mobile" value="9999999999" />
+      <label class="form-label">Password</label><input class="form-input" id="password" type="password" />
+      <button class="btn btn-primary btn-block" type="submit">Login</button>
+      <div id="error" class="form-error"></div>
+    </form>
+    <section id="dashboard" style="display:none">
+      <div id="stats" class="owner-stats-grid"></div>
+      <h2>Users</h2><div id="users"></div>
+      <h2>Contact messages</h2><div id="contacts"></div>
+    </section>
+  </main>
+  <script>
+    const api = 'http://127.0.0.1:8000';
+    let token = '';
+    document.getElementById('login').onsubmit = async e => {
+      e.preventDefault();
+      const r = await fetch(api + '/api/auth/login', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mobile:mobile.value,password:password.value})});
+      const d = await r.json();
+      if (!r.ok || d.user.role !== 'admin') { error.textContent = d.detail || 'Admin login failed'; error.classList.add('show'); return; }
+      token = d.token; login.style.display='none'; dashboard.style.display='block'; load();
+    };
+    async function load() {
+      const headers = {Authorization:'Bearer '+token};
+      const [stats,u,c] = await Promise.all([
+        fetch(api+'/api/admin/stats',{headers}).then(r=>r.json()),
+        fetch(api+'/api/admin/users',{headers}).then(r=>r.json()),
+        fetch(api+'/api/admin/contacts',{headers}).then(r=>r.json())
+      ]);
+      statsBox.innerHTML = Object.entries(stats).map(([k,v])=>`<div class="stat-tile"><div class="val">${v}</div><div class="lbl">${k}</div></div>`).join('');
+      users.innerHTML = u.map(x=>`<div class="card mb-12"><b>${x.full_name}</b> • ${x.mobile}<br><small>${x.created_at}</small></div>`).join('');
+      contacts.innerHTML = c.map(x=>`<div class="card mb-12"><b>${x.name}</b> • ${x.mobile||''} ${x.email||''}<p>${x.message}</p><small>${x.status} • ${x.created_at}</small></div>`).join('');
+    }
+    const statsBox = document.getElementById('stats');
+  </script>
+</body>
+</html>

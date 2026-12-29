@@ -8,6 +8,17 @@
   'use strict';
 
   const STORAGE_KEY = 'xerofy_demo_state_v1';
+  const API_BASE = 'http://10.67.225.249:8000';
+  async function api(path, options = {}) {
+    const token = localStorage.getItem('xerofy_api_token');
+    const headers = { ...(options.headers || {}) };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+    const response = await fetch(API_BASE + path, { ...options, headers });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || 'Backend request failed');
+    return data;
+  }
 
   /* ------------------------------------------------------------------------
      1. INLINE SVG ICON LIBRARY (Zero External Dependencies)
@@ -962,6 +973,11 @@
         if (screenId === 'print-request') ui.selectedRequestOrderId = opts.orderId;
       }
 
+      api('/api/events', {
+        method: 'POST',
+        body: JSON.stringify({ event_name: 'screen_view', page: screenId })
+      }).catch((error) => console.warn('Analytics event failed:', error.message));
+
       // Ensure splash bar replays if jumped back to
       if (screenId === 'splash') {
         const bar = $('#splash-loader-bar');
@@ -1080,7 +1096,7 @@
       if ($('#cust-auth-sub')) $('#cust-auth-sub').textContent = isReg ? 'Register once to upload, customize & track your prints.' : 'Login to continue printing with XEROFY.';
     },
 
-    handleCustomerRegister(e) {
+    async handleCustomerRegister(e) {
       e.preventDefault();
       const name = $('#reg-name').value.trim();
       const mobile = $('#reg-mobile').value.trim();
@@ -1105,38 +1121,43 @@
         return;
       }
 
-      const id = 'CUST-' + Math.floor(100 + Math.random() * 900);
-      const existing = state.customers.find((c) => c.mobile === mobile);
-      if (existing) {
-        existing.name = name;
-        existing.password = pass;
-        state.currentCustomerId = existing.id;
-      } else {
-        state.customers.push({ id, name, mobile, password: pass });
+      try {
+        const result = await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ full_name: name, mobile, password: pass }) });
+        localStorage.setItem('xerofy_api_token', result.token);
+        const id = 'CUST-' + result.user.id;
+        state.customers = state.customers.filter((c) => c.mobile !== mobile);
+        state.customers.push({ id, name: result.user.full_name, mobile: result.user.mobile, password: '' });
         state.currentCustomerId = id;
+        saveState();
+        toast(`Welcome, ${name}! Account created.`, 'success');
+        this.go('customer-dashboard');
+      } catch (error) {
+        err.textContent = error.message;
+        err.classList.add('show');
       }
-      saveState();
-      toast(`Welcome, ${name}! Account created.`, 'success');
-      this.go('customer-dashboard');
     },
 
-    handleCustomerLogin(e) {
+    async handleCustomerLogin(e) {
       e.preventDefault();
       const mobile = $('#login-mobile').value.trim();
       const pass = $('#login-pass').value;
       const err = $('#login-error');
       err.classList.remove('show');
 
-      const found = state.customers.find((c) => c.mobile === mobile && c.password === pass);
-      if (!found) {
-        err.textContent = 'Invalid mobile number or password. Try 9123456780 / demo123.';
+      try {
+        const result = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ mobile, password: pass }) });
+        localStorage.setItem('xerofy_api_token', result.token);
+        const id = 'CUST-' + result.user.id;
+        state.customers = state.customers.filter((c) => c.mobile !== mobile);
+        state.customers.push({ id, name: result.user.full_name, mobile: result.user.mobile, password: '' });
+        state.currentCustomerId = id;
+        saveState();
+        toast(`Logged in as ${result.user.full_name}`, 'success');
+        this.go('customer-dashboard');
+      } catch (error) {
+        err.textContent = error.message;
         err.classList.add('show');
-        return;
       }
-      state.currentCustomerId = found.id;
-      saveState();
-      toast(`Logged in as ${found.name}`, 'success');
-      this.go('customer-dashboard');
     },
 
     handleShopLogin(e) {
@@ -1162,6 +1183,21 @@
     ownerLogout() {
       toast('Switched to Main Screen');
       this.go('main');
+    },
+
+    async submitContact(e) {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const data = Object.fromEntries(new FormData(form));
+      if (!data.mobile) delete data.mobile;
+      if (!data.email) delete data.email;
+      try {
+        await api('/api/contact', { method: 'POST', body: JSON.stringify(data) });
+        form.reset();
+        toast('Message received. We will contact you soon.', 'success');
+      } catch (error) {
+        toast(error.message, 'error');
+      }
     },
 
     /* ---- Screen 4: Customer Dashboard ---- */
@@ -2950,6 +2986,14 @@
           <a href="${esc(getGuestURL(getOwnerShop().id))}" target="_blank" class="menu-row">
             <span class="menu-row-left"><span class="m-icon">${ICONS.qr}</span>Open Guest QR Webpage</span>${ICONS.external}
           </a>
+          <form class="card elevated" onsubmit="App.submitContact(event)">
+            <div class="fs-13 fw-800 mb-8">Contact XEROFY</div>
+            <input class="form-input mb-8" name="name" placeholder="Your name" required />
+            <input class="form-input mb-8" name="mobile" pattern="[0-9]{10}" placeholder="10-digit mobile" />
+            <input class="form-input mb-8" name="email" type="email" placeholder="Email (optional)" />
+            <textarea class="form-input mb-8" name="message" placeholder="How can we help?" required></textarea>
+            <button class="btn btn-primary btn-block" type="submit">Send Message</button>
+          </form>
           <button class="menu-row" onclick="App.closeModal();App.resetDemoData()" style="color:var(--danger)">
             <span class="menu-row-left"><span class="m-icon" style="background:var(--danger-bg);color:var(--danger)">↺</span>Reset Local Demo Data</span>${ICONS.chevron}
           </button>

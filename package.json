@@ -1,0 +1,28 @@
+{
+  "name": "xerofy",
+  "version": "1.0.0",
+  "description": "��#\u0000 \u0000x\u0000e\u0000r\u0000o\u0000f\u0000y\u0000\r\u0000 \u0000\"# xerofy\" \r \"# xerofy\"",
+  "main": "script.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sanchaishalu3126/xerofy.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Sanchaishalu3126/xerofy/issues"
+  },
+  "homepage": "https://github.com/Sanchaishalu3126/xerofy#readme",
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

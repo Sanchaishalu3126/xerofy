@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">XEROFY</string>
+    <string name="title_activity_main">XEROFY</string>
+    <string name="package_name">com.xerofy.app</string>
+    <string name="custom_url_scheme">com.xerofy.app</string>
+</resources>
